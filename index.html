@@ -1,0 +1,167 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Talaan ng Misyon</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: one column of 32-bit RPG menu windows; deliberately single dark look */
+:root{color-scheme:dark;--void:#07061a;--win1:#2b2f8f;--win2:#0d0f3d;--edge:#d9dcf2;--text:#f4f4ff;--dim:#a9acd8;--gold:#ffd54a;--hp:#6ff09a;--coop:#ff7bc0;
+--head:'Press Start 2P',monospace;--body:'VT323',ui-monospace,monospace}
+body{background:var(--void);color:var(--text);font:21px/1.25 var(--body)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 4px)}
+main{max-width:680px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px}
+.win{background:linear-gradient(var(--win1),var(--win2));border:3px solid var(--edge);border-radius:7px;box-shadow:0 0 0 3px #4a4d6e,0 6px 0 3px #000;padding:14px;min-width:0}
+h1,h2{font-family:var(--head);font-weight:400;margin:0;text-shadow:3px 3px 0 #000;line-height:1.5}
+h1{font-size:19px;color:var(--gold)}h2{font-size:12px;margin-bottom:10px;text-shadow:2px 2px 0 #000}
+p{margin:6px 0 0}.dim{color:var(--dim)}
+.bar{height:14px;border:2px solid var(--edge);background:#000;margin-top:8px}.bar i{display:block;height:100%;background:var(--hp);width:0;transition:width .5s steps(10)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{display:flex;gap:10px;align-items:flex-start;border-top:2px dotted #6b6fb5;padding-top:10px;min-width:0}
+li .t{flex:1;min-width:0;overflow-wrap:anywhere}li.done .n{text-decoration:line-through;color:var(--dim)}
+.meta{font-size:18px;color:var(--dim)}.xp{color:var(--gold)}
+button,input,select{font:20px var(--body);color:var(--text);background:#10123f;border:2px solid var(--edge);border-radius:3px;padding:6px 10px;min-width:0}
+button{cursor:pointer;box-shadow:0 3px 0 #000}button:active{transform:translateY(3px);box-shadow:none}
+button:hover{background:#3a3fb0}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.row input{flex:1 1 200px}
+.check{width:38px;padding:4px 0}
+#coopWin h2{color:var(--coop)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:520px;margin:auto;z-index:5;text-align:center}
+#toast b{font:400 12px/1.8 var(--head);color:var(--coop);display:block}
+</style>
+<main>
+ <header class="win">
+  <h1>TALAAN NG MISYON</h1>
+  <p id="status" role="status">Binubuksan ang memory card…</p>
+  <p><span id="level">Antas 1</span> · <span class="xp" id="xp">0 XP</span></p>
+  <div class="bar"><i id="xpbar"></i></div>
+  <p class="dim" id="here"></p>
+  <div class="row"><button id="sound" type="button">Tunog: SARADO</button></div>
+ </header>
+ <section class="win" id="coopWin"><h2>MISYONG PANDALAWA</h2><ul id="coop"></ul></section>
+ <section class="win"><h2>PANGUNAHING MISYON</h2><ul id="main"></ul></section>
+ <section class="win"><h2>MALIIT NA MISYON</h2><ul id="mini"></ul></section>
+ <section class="win" id="nameWin" hidden>
+  <h2>PANGALAN NG BAYANI</h2>
+  <form class="row" id="nameForm"><input id="heroName" maxlength="20" placeholder="Ang pangalan mo" required><button>I-save</button></form>
+ </section>
+ <section class="win" id="makeWin" hidden>
+  <h2>GUMAWA NG MISYON</h2>
+  <form id="make">
+   <div class="row"><input id="title" maxlength="120" placeholder="Ano ang misyon?" aria-label="Misyon" required></div>
+   <div class="row">
+    <select id="type" aria-label="Uri ng misyon"><option value="main">Pangunahin (100 XP)</option><option value="mini">Maliit (25 XP)</option><option value="coop" id="coopOpt" hidden>Pandalawa, sorpresa (150 XP)</option></select>
+    <button value="draft">Itago muna</button><button value="post" id="postNow">I-post na</button>
+   </div>
+  </form>
+ </section>
+ <section class="win" id="draftWin" hidden><h2>LIHIM KONG BAUL</h2><p class="dim">Ikaw lang ang nakakakita nito.</p><ul id="drafts"></ul></section>
+</main>
+<div class="win" id="toast" role="alert" hidden></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const XP={main:100,mini:25,coop:150};
+const POOL=["Magluto kayo ng hapunan nang magkasama","Maglakad kayo nang 20 minuto, walang cellphone","Gumawa kayo ng 8 bar na kanta nang magkasama","Ipagtimpla ninyo ng inumin ang isa't isa","Maglinis ng isang sulok ng bahay sa loob ng 15 minuto","Magsabi ng tig-tatlong bagay na pinasasalamatan sa isa't isa","Pumili ng tig-isang kanta at pakinggan nang magkasama","Maglaro kayo ng isang laro, ang talo ang maghuhugas"];
+let db,uid=null,owner=false,write=false,quests=[],drafts=[],players={},peers=[],dropped=false,loaded=false,playersLoaded=false,draftsLoaded=false,busy=false,soundOn=false,ac;
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function beep(){if(!soundOn)return;try{ac=ac||new AudioContext();[660,990].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.08;o.type="square";o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.07)})}catch(e){}}
+$("sound").onclick=()=>{soundOn=!soundOn;$("sound").textContent="Tunog: "+(soundOn?"BUKAS":"SARADO");beep()};
+let toastT;
+function toast(h,t){const el=$("toast");el.textContent="";const b=document.createElement("b");b.textContent=h;el.append(b,t||"");el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,4500)}
+const fail=()=>toast("HINDI NA-SAVE","Subukan ulit. Kung ayaw pa rin, baka pagtingin lang ang access mo.");
+async function run(fn){try{await fn();beep();return true}catch(e){console.warn(e);fail();return false}}
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+function btn(label,aria,fn){const b=el("button",label);b.type="button";b.setAttribute("aria-label",aria);b.onclick=async()=>{b.disabled=true;await fn();b.disabled=false};return b}
+const draftCol=()=>db.doc("data/users/"+uid+"/board").collection("drafts");
+async function post(d){
+ await db.collection("quests").doc(d.id).set({title:d.title,type:d.type,by:uid,done:false,at:Date.now()});
+}
+function empty(list,text){if(!list.children.length)list.append(el("li",text,"dim"))}
+function render(){
+ for(const type of ["coop","main","mini"]){
+  const list=$(type);list.textContent="";
+  quests.filter(q=>q.type===type).sort((a,b)=>(a.done-b.done)||(b.at-a.at)).forEach(q=>{
+   const li=el("li",null,q.done?"done":""),t=el("div",null,"t"),title=String(q.title);
+   t.append(el("div",title,"n"));
+   const who=type==="coop"?"Kayong dalawa":"Kay "+(players[q.by]||"manlalaro");
+   t.append(el("div",who+" · "+XP[type]+" XP"+(q.done?" · TAPOS NA":""),"meta"));
+   if(write){const c=btn(q.done?"✔":"□",(q.done?"Ibalik: ":"Tapusin: ")+title,()=>run(async()=>{await db.collection("quests").doc(q.id).update({done:!q.done});if(!q.done)toast("MISYON TAPOS!","+"+XP[type]+" XP")}));c.className="check";li.append(c)}
+   li.append(t);
+   if(write&&(q.by===uid||owner))li.append(btn("✕","Burahin: "+title,()=>sure(li,()=>run(()=>db.collection("quests").doc(q.id).delete()))));
+   list.append(li);
+  });
+ }
+ empty($("coop"),"Wala pa. May lalabas kapag sabay kayong nandito.");
+ empty($("main"),"Wala pang pangunahing misyon.");
+ empty($("mini"),"Wala pang maliit na misyon.");
+ const xp=quests.reduce((s,q)=>s+(q.done?XP[q.type]||0:0),0);
+ $("xp").textContent=xp+" XP";$("level").textContent="Antas "+(1+Math.floor(xp/500));$("xpbar").style.width=(xp%500)/5+"%";
+ const dl=$("drafts");dl.textContent="";
+ drafts.slice().sort((a,b)=>a.at-b.at).forEach(d=>{
+  const li=el("li"),t=el("div",null,"t");
+  t.append(el("div",String(d.title),"n"),el("div",d.type==="coop"?"Pandalawa · lalabas nang kusa":d.type==="main"?"Pangunahin":"Maliit","meta"));
+  li.append(t);
+  if(d.type!=="coop")li.append(btn("I-post","I-post: "+d.title,()=>run(async()=>{await post(d);await draftCol().doc(d.id).delete()})));
+  li.append(btn("✕","Burahin ang lihim: "+d.title,()=>sure(li,()=>run(()=>draftCol().doc(d.id).delete()))));
+  dl.append(li);
+ });
+ empty(dl,"Walang laman ang baul.");
+ presence();
+}
+function sure(li,yes){if(li.querySelector(".sure"))return;const b=btn("Sigurado?","Kumpirmahin ang pagbura",yes);b.className="sure";li.append(b);setTimeout(()=>b.remove(),4000)}
+function presence(){
+ const ids=[...new Set(peers.filter(p=>p.kind==="viewer"&&p.by&&players[p.by]).map(p=>p.by))];
+ $("here").textContent=ids.length?"Nandito ngayon: "+ids.map(i=>players[i]).join(", "):"";
+ const partner=ids.some(i=>i!==uid);
+ if(!partner){dropped=false;return}
+ // Only the board owner's page drops quests, once per time you are together.
+ if(!owner||!ids.includes(uid)||dropped||busy||!loaded||!playersLoaded||!draftsLoaded)return;
+ if(quests.some(q=>q.type==="coop"&&!q.done)){dropped=true;return}
+ drop();
+}
+async function drop(){
+ busy=true;dropped=true;
+ const secret=drafts.filter(d=>d.type==="coop").sort((a,b)=>a.at-b.at)[0];
+ const used=new Set(quests.map(q=>q.title));
+ let left=POOL.filter(t=>!used.has(t));if(!left.length)left=POOL;
+ const d=secret||{id:"coop-"+newId(),type:"coop",title:left[Math.floor(Math.random()*left.length)]};
+ try{await post(d);if(secret)await draftCol().doc(secret.id).delete()}catch(e){console.warn(e);fail()}
+ busy=false;
+}
+let seenCoop=null;
+function announce(){
+ const open=quests.filter(q=>q.type==="coop"&&!q.done);
+ if(seenCoop&&open.some(q=>!seenCoop.has(q.id))){const q=open.find(q=>!seenCoop.has(q.id));toast("BAGONG MISYONG PANDALAWA!",String(q.title));beep()}
+ seenCoop=new Set(quests.map(q=>q.id));
+}
+$("make").onsubmit=async e=>{
+ e.preventDefault();
+ const title=$("title").value.trim(),type=$("type").value,mode=e.submitter&&e.submitter.value==="post"?"post":"draft";
+ if(!title)return;
+ const d={id:newId(),title,type,at:Date.now()};
+ const ok=await run(()=>mode==="post"&&type!=="coop"?post(d):draftCol().doc(d.id).set({title,type,at:d.at}));
+ if(ok){$("title").value="";toast(mode==="post"&&type!=="coop"?"NAI-POST NA":"NAKATAGO NA",title)}
+};
+$("type").onchange=()=>{$("postNow").hidden=$("type").value==="coop"};
+$("nameForm").onsubmit=e=>{e.preventDefault();const n=$("heroName").value.trim();if(n)run(async()=>{await db.doc("players/"+uid).set({name:n});toast("NA-SAVE","Kumusta, "+n+"!")})};
+render();
+(async()=>{
+ const c=window.claude;
+ const [d,user,room]=c?await Promise.all([c.use("db"),c.use("user"),c.use("room")]):[null,null,null];
+ db=d;
+ if(!db){$("status").textContent="Hindi mabuksan ang mga misyon. Mag-sign in sa Claude at buksan ulit ang link.";return}
+ if(user){uid=await user.id();owner=await user.isOwner();const w=await user.can("data.write");write=!!uid&&(owner||w!==false)}
+ $("nameWin").hidden=$("makeWin").hidden=$("draftWin").hidden=!write;
+ $("coopOpt").hidden=!owner;
+ const slow=setTimeout(()=>$("status").textContent="Mabagal ang koneksyon. Naghihintay pa…",10000);
+ const err=e=>{clearTimeout(slow);console.warn(e);$("status").textContent="Hindi ma-load ang talaan. Subukang buksan ulit mamaya."};
+ const docs=s=>s.docs.map(x=>({...x.data(),id:x.id}));
+ db.collection("quests").onSnapshot(s=>{quests=docs(s).filter(q=>XP[q.type]);if(!s.metadata.fromCache){clearTimeout(slow);$("status").textContent=write?"Handa na ang iyong pakikipagsapalaran.":"Pagtingin lang: makikita mo ang mga naka-post na misyon.";announce();loaded=true}render()},err);
+ db.collection("players").onSnapshot(s=>{players={};s.docs.forEach(x=>players[x.id]=String(x.data().name));playersLoaded=!s.metadata.fromCache;if(players[uid]&&document.activeElement!==$("heroName"))$("heroName").value=players[uid];render()},err);
+ if(write)draftCol().onSnapshot(s=>{drafts=docs(s);draftsLoaded=!s.metadata.fromCache;render()},err);
+ if(room)room.onPeers(ch=>{peers=ch.peers;presence()},()=>{$("here").textContent="Hindi gumagana ang co-op sa view na ito."});
+})();
+})();
+</script>
+
+</body></html>
